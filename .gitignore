@@ -1,0 +1,9 @@
+config.json
+logs/
+*.jsonl
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/
+.env
+.env.local

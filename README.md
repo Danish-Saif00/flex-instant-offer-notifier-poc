@@ -1,50 +1,332 @@
-# Flex Unlimited #
-## Automate searching and accepting Amazon Flex Driver jobs ##
+# Flex Instant Offer Notifier POC
 
-This is an attempt to automate picking up Amazon Flex driver jobs. I attempted to automate this process for a client and it worked well. The only setup caveat is that you have to run the program on a machine connected to the Internet by wire; wireless isn't fast enough to compete with the dumb clickers that Flex drivers are fooled into paying for (https://www.cnbc.com/2020/02/09/amazon-flex-drivers-use-bots-to-get-more-work.html). These clickers require the drivers to stare at their phones all day long and watch the clicker 'ghost' click the "Refresh" button to search for jobs, but at a rate of 1000x of what they can do with their thumbs. This is stupid software that only the unknowledgeable will fall for; true software automates an entire process without any continous human intervention, know-how, or awareness. My ultimate goal was for any Amazon Flex driver to only pick up their phone to actually DO the jobs this program accepted on their behalf; they would never have to search for jobs again. 
+Notification-only proof-of-concept for monitoring Amazon Flex offer signals and sending alerts for matching offers.
 
-**Note**: I reverse-engineered the Amazon Flex API by running Charles Proxy on my iPhone whilst doing a variety of things on the Flex app (e.g logging in, searching for jobs, accepting a job, declining a job). You can do the same if you need to update the reverse engineered API in this program.
+This project is designed as a controlled POC for validating whether eligible Amazon Flex / Whole Foods offer data can be detected and converted into manual notification alerts.
 
-**Disclaimer 1**: Run this program at your own risk. I am not responsible for Flex account termination or penalties imposed by Amazon as a result of using this program. 
+## Important Scope Notice
 
-**Disclaimer 2**: I tried to run this on a AWS server and it didn't work, possibly because Flex blocks all incoming connections from data centers to prevent large scale automation. But perhaps it'll work out of data centers not owned by AWS. 
+This project is **notification-only**.
 
-## Usage ##
+It does **not**:
 
-0. You MUST have python 3 installed. Versions below 3 will not work.  
-1. Clone the repo to the machine you will be using to run the program (machine should be connected to Internet by wire for best results).
-2. Install dependencies using **pip**: `pip install -r requirements.txt`.
-3. Set `username` and `password` in **config.json**.
-4. Modify the remainder of **config.json** to meet your job search requirements. It already comes with some defaults. Fill out `desiredWarehouses` if you would like to restrict your job search to certain warehouses. If you choose this option, 
-`desiredWarehouses` must be a list of strings of **internal warehouse ids**. Otherwise, leave `desiredWarehouses` as an empty list.
-5. Fill out the `desiredWeekdays` filter in **config.json** if you would like to restrict your job search to certain days of the week. Otherwise, you may leave `desiredWeekdays` as an empty list. `desiredWeekdays` must be a list of strings (case insensitive) corresponding to days of the week (i.e. "Sun", "monday", etc.). Each string must include at least the first three letters of the day.
+* auto-accept offers
+* reserve offers
+* grab blocks
+* bypass CAPTCHA
+* bypass anti-bot systems
+* manipulate offer allocation
+* guarantee account safety
+* guarantee real-time detection latency
 
-To determine the internal warehouse ids of warehouses you are eligible for, run the following command:
-`python3 app.py getAllServiceAreas` OR `python3 app.py --w`
+The user must manually open the official Amazon Flex app and manually accept or decline any offer.
 
-Here you will get a table of all the service areas (warehouses) that you are eligible for. The left column states the service area name, and the right column is the internal warehouse id used by Amazon. Copy all the service area ids you want to restrict your search to as strings into the **desiredWarehouses** field into the config.json. 
+## Current POC Status
 
-e.g
+The local mock POC is working.
+
+Confirmed locally:
+
+* mock Whole Foods offer parsing
+* filter/rules evaluation
+* console alert notification
+* detected offer logging
+* sent alert logging
+* latency logging
+* auto-accept disabled
+
+Real Amazon Flex live monitoring still requires controlled testing with an authorized Amazon Flex account.
+
+## Project Structure
+
+```txt
+.
+├── app.py
+├── config.json
+├── requirements.txt
+├── test_notification_poc.py
+└── lib/
+    ├── FlexUnlimited.py
+    ├── Log.py
+    ├── Notifier.py
+    ├── Offer.py
+    └── Rules.py
 ```
+
+## Main Components
+
+### `lib/Offer.py`
+
+Parses and normalizes offer data.
+
+It extracts fields such as:
+
+* offer ID
+* service area ID
+* store name
+* market
+* payout
+* pay rate per hour
+* distance
+* start time
+* end time
+* expiration time
+
+### `lib/Rules.py`
+
+Applies notification rules.
+
+Supported filters:
+
+* minimum payout
+* minimum pay/hour
+* max distance
+* desired warehouse/service area
+* desired store
+* target market
+* weekday filter
+* arrival buffer
+
+### `lib/Notifier.py`
+
+Sends notification-only alerts.
+
+Supported channels:
+
+* console
+* Telegram
+* Twilio SMS
+
+Default channel is console.
+
+### `lib/Log.py`
+
+Writes local JSONL logs.
+
+Generated logs:
+
+```txt
+logs/detected_offers.jsonl
+logs/sent_alerts.jsonl
+logs/latency_log.jsonl
+```
+
+### `lib/FlexUnlimited.py`
+
+Main monitoring flow.
+
+This file has been adjusted for notification-only behavior. Auto-accept logic is not included in this POC flow.
+
+## Setup
+
+Install dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+## Local Mock Test
+
+Run:
+
+```bash
+python test_notification_poc.py
+```
+
+Expected success output:
+
+```txt
+Mock notification-only POC test passed successfully.
+```
+
+The mock test confirms that:
+
+* a test Whole Foods offer can be parsed
+* rules can detect it as eligible
+* a notification alert is generated
+* logs are written successfully
+
+## App Commands
+
+Show help:
+
+```bash
+python app.py --help
+```
+
+Get service area options:
+
+```bash
+python app.py getAllServiceAreas
+```
+
+Start notification-only monitoring:
+
+```bash
+python app.py
+```
+
+## Configuration
+
+Main configuration file:
+
+```txt
+config.json
+```
+
+Recommended safe live POC settings:
+
+```json
 {
-...
-"desiredWarehouses": ["9c332725-c1be-405f-87c5-e7def58595f6", "5fa41ec8-44ae-4e91-8e48-7be008d72e8a"]],
-...
+  "notificationOnlyMode": true,
+  "enableAutoAccept": false,
+  "alertOncePerOffer": true,
+  "minBlockRate": 0,
+  "minPayRatePerHour": 0,
+  "maxDistanceMiles": null,
+  "arrivalBuffer": 0,
+  "desiredWarehouses": [],
+  "desiredStores": [],
+  "targetMarketName": "",
+  "retryLimit": 5,
+  "refreshInterval": 30,
+  "notificationChannel": "console"
 }
 ```
-5. Optionally, setup SMS notifications of Amazon Flex job acceptances by filling out the `twilio` parameters in  **config.json**.
-6. Run `python app.py`. Alternatively, try `python3 app.py`.
 
-## Troubleshooting ##
+For controlled live testing, keep:
 
-- Unable to authenticate to Amazon Flex. Please try completing the two step verification challenge at (url)
+```json
+"notificationOnlyMode": true,
+"enableAutoAccept": false,
+"refreshInterval": 30
+```
 
-Click on the url and complete the two step verification challenge. After you get to a page that says:
+Do not use aggressive polling during POC testing.
 
-_Looking for Something?
-We're sorry. The Web address you entered is not a functioning page on our site_
+## Notification Channels
 
-You have **successfully completed the two step verification challenge**. Go back to your terminal and re-run the program.
+### Console
 
+Default mode:
 
+```json
+"notificationChannel": "console"
+```
 
+### Telegram
+
+Required config:
+
+```json
+"notificationChannel": "telegram",
+"telegramEnabled": true,
+"telegramBotToken": "YOUR_BOT_TOKEN",
+"telegramChatId": "YOUR_CHAT_ID"
+```
+
+### SMS / Twilio
+
+Required config:
+
+```json
+"notificationChannel": "sms",
+"twilioSmsEnabled": true,
+"twilioAcctSid": "YOUR_TWILIO_ACCOUNT_SID",
+"twilioAuthToken": "YOUR_TWILIO_AUTH_TOKEN",
+"twilioFromNumber": "YOUR_TWILIO_FROM_NUMBER",
+"twilioToNumber": "YOUR_PHONE_NUMBER"
+```
+
+## Live POC Testing Notes
+
+Real monitoring cannot be validated with mock data only.
+
+For live validation, an authorized Amazon Flex account is required.
+
+Recommended live POC process:
+
+1. Use one authorized account.
+2. Use one market / Whole Foods area.
+3. Start with console notifications.
+4. Keep retry count low.
+5. Keep refresh interval conservative.
+6. Save and review logs after testing.
+7. Confirm whether real eligible offers appear in the monitored source.
+
+## Client Safety Notes
+
+Use only with explicit authorization from the account owner.
+
+Do not store or commit credentials, tokens, logs, or personal data.
+
+Do not push these files to GitHub:
+
+```txt
+config.json
+logs/
+*.jsonl
+.env
+.env.local
+lib/auth.sh
+```
+
+Recommended `.gitignore` entries:
+
+```gitignore
+config.json
+logs/
+*.jsonl
+.env
+.env.local
+lib/auth.sh
+__pycache__/
+*.py[cod]
+```
+
+## Current Limitation
+
+The local POC proves the notification pipeline.
+
+It does not yet prove:
+
+* real Amazon Flex offer detection
+* Whole Foods Instant Offer visibility
+* actual live detection latency
+* production reliability
+* multi-account scaling
+* iPhone push notification delivery
+
+These items require a controlled live POC with an authorized account.
+
+## Production Readiness
+
+This is not production-ready yet.
+
+Current status:
+
+```txt
+Local mock POC: Working
+Notification-only flow: Working
+Live Amazon Flex monitoring: Pending controlled test
+Production readiness: Not complete
+```
+
+Production-level work would require:
+
+* secure credential/session handling
+* dashboard
+* encrypted account storage
+* account isolation
+* monitoring health checks
+* deployment setup
+* alert retry handling
+* latency reporting dashboard
+* multi-account architecture
+* maintenance plan
+
+## Disclaimer
+
+This project is for controlled notification-only feasibility testing.
+
+It does not provide auto-accept, block grabbing, bypassing, or any functionality intended to manipulate platform offer allocation.
